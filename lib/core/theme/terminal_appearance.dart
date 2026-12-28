@@ -28,7 +28,8 @@ extension TerminalFontOptionDetails on TerminalFontOption {
 
   String get fontFamily => switch (this) {
     TerminalFontOption.systemMonospace => 'monospace',
-    TerminalFontOption.atkynsonNerdFont => 'AtkynsonMonoNerdFontMono',
+    // Keep the persisted option name compatible with existing settings and backups.
+    TerminalFontOption.atkynsonNerdFont => 'CaskaydiaCoveKaiTiNF',
   };
 }
 

@@ -66,6 +66,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (System.getenv("CONDUIT_FONT_TEST") == "true") {
+                applicationIdSuffix = ".fonttest"
+            }
+        }
+
         release {
             if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")

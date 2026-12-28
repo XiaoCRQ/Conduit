@@ -69,6 +69,6 @@ flutter:
     - third_party/licenses/
     - third_party/notices/
   fonts:
-    - family: AtkynsonMonoNerdFontMono
+    - family: CaskaydiaCoveKaiTiNF
       fonts:
-        - asset: assets/fonts/AtkynsonMonoNerdFontMono-Regular.otf
+        - asset: fronts/CaskaydiaCoveKaiTiNF-Regular.ttf

@@ -9,6 +9,20 @@ import '../support/test_doubles.dart';
 
 void main() {
   group('ThemePreferencesRepository', () {
+    test('uses KaiTi for new and existing Nerd Font selections', () async {
+      final storage = InMemorySecureStorage();
+      final repository = ThemePreferencesRepository(storage);
+      Future<String> family() async =>
+          (await repository.load()).terminalFont.fontFamily;
+
+      expect(await family(), 'CaskaydiaCoveKaiTiNF');
+      const key = 'conduit.terminal_font.v1';
+      await storage.write(key: key, value: 'atkynsonNerdFont');
+      expect(await family(), 'CaskaydiaCoveKaiTiNF');
+      await storage.write(key: key, value: 'systemMonospace');
+      expect(await family(), 'monospace');
+    });
+
     test(
       'loads legacy comma-separated keyboard actions as built-in items',
       () async {

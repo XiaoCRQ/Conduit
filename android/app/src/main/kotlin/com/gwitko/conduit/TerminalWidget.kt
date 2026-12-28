@@ -83,7 +83,7 @@ object TerminalWidgetBridge {
     private const val WAITING_CHANNEL_ID = "session_waiting"
     private const val WAITING_NOTIFICATION_BASE = 3000
     private const val NERD_FONT_ASSET =
-        "flutter_assets/assets/fonts/AtkynsonMonoNerdFontMono-Regular.otf"
+        "flutter_assets/fronts/CaskaydiaCoveKaiTiNF-Regular.ttf"
 
     // Same bits as conduit_vt's CellAttr.
     private const val ATTR_BOLD = 1 shl 0

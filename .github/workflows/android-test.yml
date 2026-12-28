@@ -1,0 +1,50 @@
+name: Android Test Build
+
+on:
+  push:
+    branches: [feature/custom-terminal-font]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.8'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      # Font smoke tests do not require the optional native local shell.
+      - name: Build ARM64 test APK
+        env:
+          CONDUIT_FONT_TEST: 'true'
+        run: flutter build apk --debug --flavor full --target-platform android-arm64 --split-per-abi
+      - name: Verify package, ABI and bundled font
+        run: |
+          apk=build/app/outputs/flutter-apk/app-arm64-v8a-full-debug.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='com.gwitko.conduit.fonttest'" "$RUNNER_TEMP/badging.txt"
+          unzip -Z1 "$apk" | awk -F/ '$1 == "lib" {print $2}' | sort -u > "$RUNNER_TEMP/abis.txt"
+          test "$(cat "$RUNNER_TEMP/abis.txt")" = arm64-v8a
+          font=fronts/CaskaydiaCoveKaiTiNF-Regular.ttf
+          unzip -p "$apk" "assets/flutter_assets/$font" | cmp - "$font"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Conduit-arm64-v8a-${{ github.run_number }}
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-full-debug.apk
+          if-no-files-found: error
+          retention-days: 30
