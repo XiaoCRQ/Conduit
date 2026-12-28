@@ -1,6 +1,6 @@
 import 'package:conduit/l10n/app_localizations.dart';
 
-enum TerminalFontOption { systemMonospace, atkynsonNerdFont }
+enum TerminalFontOption { systemMonospace, atkynsonNerdFont, custom }
 
 enum TerminalEnterSequence { cr, lf, crlf }
 
@@ -24,12 +24,14 @@ extension TerminalFontOptionDetails on TerminalFontOption {
   String labelOf(AppLocalizations l10n) => switch (this) {
     TerminalFontOption.systemMonospace => l10n.terminalFontSystemMonospace,
     TerminalFontOption.atkynsonNerdFont => l10n.terminalFontNerdFont,
+    TerminalFontOption.custom => l10n.terminalFontCustom,
   };
 
   String get fontFamily => switch (this) {
     TerminalFontOption.systemMonospace => 'monospace',
     // Keep the persisted option name compatible with existing settings and backups.
-    TerminalFontOption.atkynsonNerdFont => 'CaskaydiaCoveKaiTiNF',
+    TerminalFontOption.atkynsonNerdFont ||
+    TerminalFontOption.custom => 'CaskaydiaCoveKaiTiNF',
   };
 }
 

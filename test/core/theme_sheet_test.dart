@@ -55,6 +55,31 @@ void main() {
     expect(controller.showLocalShell, isFalse);
   });
 
+  testWidgets('terminal settings show all three font choices in Chinese', (
+    tester,
+  ) async {
+    final controller = ThemeController(InMemoryThemePreferences());
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: TerminalSettingsPage(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('系统等宽'), findsOneWidget);
+    expect(find.text('Nerd 字体'), findsOneWidget);
+    expect(find.text('自定义'), findsOneWidget);
+    await tester.tap(find.text('系统等宽'));
+    await tester.pumpAndSettle();
+    expect(controller.terminalFontFamily, 'monospace');
+  });
+
   testWidgets('terminal page toggles terminal mouse input', (tester) async {
     final controller = ThemeController(InMemoryThemePreferences());
     await controller.load();

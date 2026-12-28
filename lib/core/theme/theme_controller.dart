@@ -1,11 +1,35 @@
+import 'dart:io';
+
 import 'package:conduit/core/theme/app_palette.dart';
+import 'package:conduit/core/theme/custom_font_file.dart';
 import 'package:conduit/core/theme/terminal_appearance.dart';
 import 'package:conduit/core/theme/theme_preferences_repository.dart';
 import 'package:conduit/features/snippets/domain/terminal_snippet.dart';
+import 'package:conduit_vt/conduit_vt.dart' show TerminalStyle;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+Future<void> _registerFont(String family, Uint8List bytes) async {
+  final loader = FontLoader(family)
+    ..addFont(Future.value(ByteData.sublistView(bytes)));
+  await loader.load();
+}
 
 class ThemeController extends ChangeNotifier {
-  ThemeController(this._repository);
+  ThemeController(
+    this._repository, {
+    Future<Directory> Function() fontDirectory = getApplicationSupportDirectory,
+    Future<void> Function(String, Uint8List) loadFont = _registerFont,
+  }) : _fontDirectory = fontDirectory,
+       _loadFont = loadFont;
+
+  final Future<Directory> Function() _fontDirectory;
+  final Future<void> Function(String, Uint8List) _loadFont;
+  final _loadedFonts = <String>{};
+  CustomFont? _customFont;
 
   final ThemePreferencesRepository _repository;
 
@@ -24,6 +48,18 @@ class ThemeController extends ChangeNotifier {
   ThemeMode get themeMode => _themeMode;
   AppPalette get palette => _palette;
   TerminalFontOption get terminalFont => _terminalFont;
+  String? get customFontName => _customFont?.name;
+  String get terminalFontFamily => _terminalFont == TerminalFontOption.custom
+      ? 'Conduit_${_customFont!.hash}'
+      : _terminalFont.fontFamily;
+  static final _customFallback = [
+    TerminalFontOption.atkynsonNerdFont.fontFamily,
+    ...const TerminalStyle().fontFamilyFallback,
+  ];
+  List<String> get terminalFontFallback =>
+      _terminalFont == TerminalFontOption.custom
+      ? _customFallback
+      : const TerminalStyle().fontFamilyFallback;
   double get terminalFontSize => _terminalFontSize;
   List<TerminalKeyboardRow> get terminalKeyboardRows =>
       List.unmodifiable(_terminalKeyboardRows);
@@ -39,7 +75,8 @@ class ThemeController extends ChangeNotifier {
     final preferences = await _repository.load();
     _themeMode = preferences.themeMode;
     _palette = preferences.palette;
-    _terminalFont = preferences.terminalFont;
+    _customFont = preferences.customFont;
+    _terminalFont = await _resolveFont(preferences.terminalFont);
     _terminalFontSize = preferences.terminalFontSize;
     _terminalKeyboardRows = List.of(preferences.terminalKeyboardRows);
     _terminalSnippets = List.of(preferences.terminalSnippets);
@@ -69,13 +106,70 @@ class ThemeController extends ChangeNotifier {
     await _save();
   }
 
-  Future<void> setTerminalFont(TerminalFontOption font) async {
-    if (_terminalFont == font) {
-      return;
+  Future<File> _fontFile(String hash) async {
+    final directory = await _fontDirectory();
+    return File(p.join(directory.path, 'terminal-$hash.font'));
+  }
+
+  Future<void> _register(String hash, Uint8List bytes) async {
+    if (_loadedFonts.contains(hash)) return;
+    await _loadFont('Conduit_$hash', bytes);
+    _loadedFonts.add(hash);
+  }
+
+  Future<TerminalFontOption> _resolveFont(TerminalFontOption option) async {
+    if (option != TerminalFontOption.custom) return option;
+    final font = _customFont;
+    if (font == null) return TerminalFontOption.atkynsonNerdFont;
+    try {
+      final file = await _fontFile(font.hash);
+      if (!_loadedFonts.contains(font.hash)) {
+        final data = await compute(readCustomFont, file.path);
+        if (data.hash != font.hash) throw const FormatException('Font changed');
+        await _register(data.hash, data.bytes);
+      }
+      return option;
+    } on Exception {
+      _customFont = null;
+      return TerminalFontOption.atkynsonNerdFont;
     }
-    _terminalFont = font;
-    notifyListeners();
-    await _save();
+  }
+
+  Future<void> setTerminalFont(TerminalFontOption font) async {
+    if (_terminalFont == font) return;
+    final resolved = await _resolveFont(font);
+    await _save(font: resolved, custom: _customFont);
+  }
+
+  Future<void> importCustomFont(String path, String name) async {
+    if (!const {'.ttf', '.otf'}.contains(p.extension(name).toLowerCase())) {
+      throw const FormatException('Expected TTF or OTF');
+    }
+    final data = await compute(readCustomFont, path);
+    final file = await _fontFile(data.hash);
+    await _register(data.hash, data.bytes);
+    final temp = File('${file.path}.tmp');
+    await temp.writeAsBytes(data.bytes, flush: true);
+    await temp.rename(file.path);
+    await _replaceCustomFont((hash: data.hash, name: p.basename(name)));
+  }
+
+  Future<void> removeCustomFont() => _replaceCustomFont(null);
+
+  Future<void> _replaceCustomFont(CustomFont? next) async {
+    final previous = _customFont;
+    final option = next == null
+        ? TerminalFontOption.atkynsonNerdFont
+        : TerminalFontOption.custom;
+    await _save(font: option, custom: next);
+
+    if (previous != null && previous.hash != next?.hash) {
+      try {
+        await (await _fontFile(previous.hash)).delete();
+      } on FileSystemException {
+        // The new selection is already saved; cleanup is best effort.
+      }
+    }
   }
 
   Future<void> setTerminalFontSize(double size) async {
@@ -188,12 +282,22 @@ class ThemeController extends ChangeNotifier {
     await _save();
   }
 
-  Future<void> _save() {
-    return _repository.save(
+  Future<void> _pendingSave = Future<void>.value();
+
+  Future<void> _save({TerminalFontOption? font, CustomFont? custom}) {
+    // A concurrent slider update must snapshot the font after its import commits.
+    final save = _pendingSave.then((_) => _persist(font, custom));
+    _pendingSave = save.catchError((Object _) {});
+    return save;
+  }
+
+  Future<void> _persist(TerminalFontOption? font, CustomFont? custom) async {
+    await _repository.save(
       ThemePreferences(
         themeMode: _themeMode,
         palette: _palette,
-        terminalFont: _terminalFont,
+        terminalFont: font ?? _terminalFont,
+        customFont: font == null ? _customFont : custom,
         terminalFontSize: _terminalFontSize,
         terminalKeyboardRows: _terminalKeyboardRows,
         terminalSnippets: _terminalSnippets,
@@ -204,6 +308,11 @@ class ThemeController extends ChangeNotifier {
         terminalEnterSequence: _terminalEnterSequence,
       ),
     );
+    if (font != null) {
+      _terminalFont = font;
+      _customFont = custom;
+      notifyListeners();
+    }
   }
 
   bool _listEquals<T>(List<T> a, List<T> b) {

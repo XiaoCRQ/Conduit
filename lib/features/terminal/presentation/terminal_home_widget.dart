@@ -326,9 +326,7 @@ class TerminalHomeWidget extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   String _fontName() =>
-      _theme.terminalFont == TerminalFontOption.atkynsonNerdFont
-      ? 'nerd'
-      : 'mono';
+      _theme.terminalFont == TerminalFontOption.systemMonospace ? 'mono' : 'nerd';
 
   /// The terminal colours the app itself would use right now.
   TerminalTheme _terminalTheme() {

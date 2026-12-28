@@ -1679,6 +1679,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get terminalFontNerdFont => 'Nerd 字体';
 
   @override
+  String get terminalFontCustom => '自定义';
+
+  @override
+  String get terminalFontInvalid => '请选择不超过 32 MB 的有效 .ttf 或 .otf 字体文件。';
+
+  @override
+  String get terminalFontUpdateFailed => '无法更新终端字体。';
+
+  @override
   String get terminalEnterCr => '回车';
 
   @override

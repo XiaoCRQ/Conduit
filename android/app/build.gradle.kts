@@ -7,9 +7,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val isFontTest = System.getenv("CONDUIT_FONT_TEST") == "true"
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
-if (keystorePropertiesFile.exists()) {
+val useReleaseKeystore = !isFontTest && keystorePropertiesFile.exists()
+if (useReleaseKeystore) {
     keystorePropertiesFile.inputStream().use(keystoreProperties::load)
 }
 
@@ -55,7 +57,7 @@ android {
     }
 
     signingConfigs {
-        if (keystorePropertiesFile.exists()) {
+        if (useReleaseKeystore) {
             create("release") {
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
@@ -67,13 +69,16 @@ android {
 
     buildTypes {
         debug {
-            if (System.getenv("CONDUIT_FONT_TEST") == "true") {
+            if (isFontTest) {
                 applicationIdSuffix = ".fonttest"
             }
         }
 
         release {
-            if (keystorePropertiesFile.exists()) {
+            if (isFontTest) {
+                applicationIdSuffix = ".fonttest"
+                signingConfig = signingConfigs.getByName("debug")
+            } else if (useReleaseKeystore) {
                 signingConfig = signingConfigs.getByName("release")
             }
         }

@@ -9,6 +9,7 @@ class TerminalSurface extends StatefulWidget {
     required this.palette,
     required this.brightness,
     required this.fontFamily,
+    this.fontFamilyFallback,
     required this.fontSize,
     required this.onFontSizeChanged,
     required this.predictiveEchoEnabled,
@@ -23,6 +24,7 @@ class TerminalSurface extends StatefulWidget {
   final AppPalette palette;
   final Brightness brightness;
   final String fontFamily;
+  final List<String>? fontFamilyFallback;
   final double fontSize;
   final ValueChanged<double> onFontSizeChanged;
   final bool predictiveEchoEnabled;
@@ -187,6 +189,8 @@ class _TerminalSurfaceState extends State<TerminalSurface> {
                     overlays: overlays,
                     textStyle: TerminalStyle(
                       fontFamily: widget.fontFamily,
+                      fontFamilyFallback: widget.fontFamilyFallback ??
+                          const TerminalStyle().fontFamilyFallback,
                       fontSize: widget.fontSize,
                     ),
                     padding: const EdgeInsets.fromLTRB(0, 0, 0, 4),

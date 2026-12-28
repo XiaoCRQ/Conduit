@@ -7,7 +7,6 @@ import 'package:conduit/core/presentation/open_url.dart';
 import 'package:conduit/core/presentation/system_navigation_insets.dart';
 import 'package:conduit/core/presentation/voice_input.dart';
 import 'package:conduit/core/theme/app_palette.dart';
-import 'package:conduit/core/theme/terminal_appearance.dart';
 import 'package:conduit/core/theme/theme_controller.dart';
 import 'package:conduit/features/sftp/domain/sftp_repository.dart';
 import 'package:conduit/features/sftp/domain/upload_manifest.dart';
@@ -411,10 +410,10 @@ class _TerminalPageState extends State<TerminalPage> {
                                 session: session,
                                 palette: palette,
                                 brightness: brightness,
-                                fontFamily: widget
-                                    .themeController
-                                    .terminalFont
-                                    .fontFamily,
+                                fontFamily:
+                                    widget.themeController.terminalFontFamily,
+                                fontFamilyFallback:
+                                    widget.themeController.terminalFontFallback,
                                 fontSize:
                                     widget.themeController.terminalFontSize,
                                 onFontSizeChanged: (fontSize) {

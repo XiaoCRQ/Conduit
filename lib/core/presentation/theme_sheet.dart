@@ -8,6 +8,7 @@ import 'package:conduit/core/theme/app_theme.dart';
 import 'package:conduit/core/theme/terminal_appearance.dart';
 import 'package:conduit/core/theme/theme_controller.dart';
 import 'package:conduit/features/snippets/presentation/snippet_editor.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -308,6 +309,122 @@ class _ModeSelector extends StatelessWidget {
   }
 }
 
+class _TerminalFontSelector extends StatefulWidget {
+  const _TerminalFontSelector({required this.controller});
+
+  final ThemeController controller;
+
+  @override
+  State<_TerminalFontSelector> createState() => _TerminalFontSelectorState();
+}
+
+class _TerminalFontSelectorState extends State<_TerminalFontSelector> {
+  bool _busy = false;
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _updateFont(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+    } on FormatException {
+      if (mounted) _showError(context.l10n.terminalFontInvalid);
+    } catch (_) {
+      if (mounted) _showError(context.l10n.terminalFontUpdateFailed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _pickFont() async {
+    final FilePickerResult? result;
+    try {
+      result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['ttf', 'otf'],
+      );
+    } catch (_) {
+      if (mounted) _showError(context.l10n.commonFilePickerFailed);
+      return;
+    }
+    if (!mounted || result == null || result.files.isEmpty) return;
+    final file = result.files.first;
+    final path = file.path;
+    if (path == null || path.isEmpty) {
+      _showError(context.l10n.commonFileReadFailed);
+      return;
+    }
+    await widget.controller.importCustomFont(path, file.name);
+  }
+
+  Future<void> _selectFont(Set<TerminalFontOption> selection) {
+    final font = selection.single;
+    final controller = widget.controller;
+    if (font == TerminalFontOption.custom && controller.customFontName == null) {
+      return _updateFont(_pickFont);
+    }
+    return _updateFont(() => controller.setTerminalFont(font));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    final name = controller.customFontName;
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SegmentedButton<TerminalFontOption>(
+          expandedInsets: EdgeInsets.zero,
+          style: SegmentedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+          ),
+          segments: [
+            for (final font in TerminalFontOption.values)
+              ButtonSegment(
+                value: font,
+                icon: Icon(switch (font) {
+                  TerminalFontOption.systemMonospace => Icons.terminal_rounded,
+                  TerminalFontOption.atkynsonNerdFont => Icons.extension_rounded,
+                  TerminalFontOption.custom => Icons.font_download_rounded,
+                }),
+                label: Text(font.labelOf(l10n), textAlign: TextAlign.center),
+              ),
+          ],
+          selected: {controller.terminalFont},
+          onSelectionChanged: _busy ? null : _selectFont,
+        ),
+        if (_busy) const LinearProgressIndicator(),
+        if (controller.terminalFont == TerminalFontOption.custom && name != null)
+          Row(
+            children: [
+              Expanded(
+                child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+              IconButton(
+                tooltip: l10n.actionReplace,
+                icon: const Icon(Icons.swap_horiz_rounded),
+                onPressed: _busy ? null : () => _updateFont(_pickFont),
+              ),
+              IconButton(
+                tooltip: l10n.actionRemove,
+                icon: const Icon(Icons.delete_outline_rounded),
+                onPressed: _busy
+                    ? null
+                    : () => _updateFont(controller.removeCustomFont),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
 class _TerminalAppearanceControls extends StatelessWidget {
   const _TerminalAppearanceControls({required this.controller});
 
@@ -320,23 +437,7 @@ class _TerminalAppearanceControls extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SegmentedButton<TerminalFontOption>(
-          segments: [
-            for (final font in TerminalFontOption.values)
-              ButtonSegment(
-                value: font,
-                icon: Icon(
-                  font == TerminalFontOption.atkynsonNerdFont
-                      ? Icons.extension_rounded
-                      : Icons.terminal_rounded,
-                ),
-                label: Text(font.labelOf(context.l10n)),
-              ),
-          ],
-          selected: {controller.terminalFont},
-          onSelectionChanged: (selection) =>
-              controller.setTerminalFont(selection.single),
-        ),
+        _TerminalFontSelector(controller: controller),
         const SizedBox(height: 16),
         ExpressiveGroup(
           children: [
@@ -371,7 +472,7 @@ class _TerminalAppearanceControls extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Container(
-                    height: 64,
+                    constraints: const BoxConstraints(minHeight: 64),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 12,
@@ -383,9 +484,10 @@ class _TerminalAppearanceControls extends StatelessWidget {
                       ),
                     ),
                     child: Text(
-                      r'  ~/conduit  ❯ git status',
+                      '~/conduit  ❯ git status\n中文终端 · Hello 0123',
                       style: TextStyle(
-                        fontFamily: controller.terminalFont.fontFamily,
+                        fontFamily: controller.terminalFontFamily,
+                        fontFamilyFallback: controller.terminalFontFallback,
                         fontSize: controller.terminalFontSize,
                         color: colorScheme.onSurface,
                         letterSpacing: 0,

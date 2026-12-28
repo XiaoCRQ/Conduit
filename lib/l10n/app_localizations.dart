@@ -3146,6 +3146,24 @@ abstract class AppLocalizations {
   /// **'Nerd Font'**
   String get terminalFontNerdFont;
 
+  /// No description provided for @terminalFontCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get terminalFontCustom;
+
+  /// No description provided for @terminalFontInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a valid .ttf or .otf font up to 32 MB.'**
+  String get terminalFontInvalid;
+
+  /// No description provided for @terminalFontUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update the terminal font.'**
+  String get terminalFontUpdateFailed;
+
   /// No description provided for @terminalEnterCr.
   ///
   /// In en, this message translates to:

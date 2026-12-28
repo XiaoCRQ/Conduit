@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:conduit/core/theme/app_palette.dart';
+import 'package:conduit/core/theme/custom_font_file.dart';
 import 'package:conduit/core/theme/terminal_appearance.dart';
 import 'package:conduit/features/snippets/domain/terminal_snippet.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ class ThemePreferences {
     required this.themeMode,
     required this.palette,
     this.terminalFont = TerminalFontOption.atkynsonNerdFont,
+    this.customFont,
     this.terminalFontSize = terminalFontSizeDefault,
     this.terminalKeyboardRows = defaultTerminalKeyboardRows,
     this.terminalSnippets = const [],
@@ -24,6 +26,7 @@ class ThemePreferences {
   final ThemeMode themeMode;
   final AppPalette palette;
   final TerminalFontOption terminalFont;
+  final CustomFont? customFont;
   final double terminalFontSize;
   final List<TerminalKeyboardRow> terminalKeyboardRows;
   final List<TerminalSnippet> terminalSnippets;
@@ -61,6 +64,9 @@ class ThemePreferencesRepository {
     final rawMode = await _storage.read(key: _themeModeKey);
     final rawPalette = await _storage.read(key: _paletteKey);
     final rawTerminalFont = await _storage.read(key: _terminalFontKey);
+    final custom = RegExp(r'^([^:]+):([a-f0-9]{64}):(.+)$', dotAll: true)
+        .firstMatch(rawTerminalFont ?? '');
+    final option = custom?[1] ?? rawTerminalFont;
     final rawTerminalFontSize = await _storage.read(key: _terminalFontSizeKey);
     final rawTerminalKeyboardActions = await _storage.read(
       key: _terminalKeyboardActionsKey,
@@ -102,9 +108,10 @@ class ThemePreferencesRepository {
         orElse: () => AppPalette.synthwave,
       ),
       terminalFont: TerminalFontOption.values.firstWhere(
-        (font) => font.name == rawTerminalFont,
+        (font) => font.name == option,
         orElse: () => TerminalFontOption.atkynsonNerdFont,
       ),
+      customFont: custom == null ? null : (hash: custom[2]!, name: custom[3]!),
       terminalFontSize: terminalFontSize == null
           ? terminalFontSizeDefault
           : clampTerminalFontSize(terminalFontSize),
@@ -124,10 +131,6 @@ class ThemePreferencesRepository {
   Future<void> save(ThemePreferences preferences) async {
     await _storage.write(key: _themeModeKey, value: preferences.themeMode.name);
     await _storage.write(key: _paletteKey, value: preferences.palette.name);
-    await _storage.write(
-      key: _terminalFontKey,
-      value: preferences.terminalFont.name,
-    );
     await _storage.write(
       key: _terminalFontSizeKey,
       value: preferences.terminalFontSize.toStringAsFixed(1),
@@ -175,6 +178,13 @@ class ThemePreferencesRepository {
     await _storage.write(
       key: _terminalEnterSequenceKey,
       value: preferences.terminalEnterSequence.name,
+    );
+    // Commit selection and local metadata together, keeping legacy names readable.
+    final font = preferences.customFont;
+    final option = preferences.terminalFont.name;
+    await _storage.write(
+      key: _terminalFontKey,
+      value: font == null ? option : '$option:${font.hash}:${font.name}',
     );
   }
 

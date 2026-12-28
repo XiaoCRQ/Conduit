@@ -1771,6 +1771,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get terminalFontNerdFont => 'Nerd Font';
 
   @override
+  String get terminalFontCustom => 'Custom';
+
+  @override
+  String get terminalFontInvalid =>
+      'Choose a valid .ttf or .otf font up to 32 MB.';
+
+  @override
+  String get terminalFontUpdateFailed => 'Could not update the terminal font.';
+
+  @override
   String get terminalEnterCr => 'Carriage return';
 
   @override
