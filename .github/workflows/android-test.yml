@@ -57,7 +57,7 @@ jobs:
           debug_cert=$(sha256sum "$RUNNER_TEMP/font-test.der" | cut -d' ' -f1)
           echo "Expected debug certificate SHA-256: $debug_cert"
           "$build_tools/apksigner" verify --print-certs "$APK" | tee "$RUNNER_TEMP/certs.txt"
-          grep -Fx "Signer #1 certificate SHA-256 digest: $debug_cert" "$RUNNER_TEMP/certs.txt"
+          grep -Ex "(Signer #1|V[123] Signer:) certificate SHA-256 digest: $debug_cert" "$RUNNER_TEMP/certs.txt"
           "$build_tools/aapt" dump badging "$APK" > "$RUNNER_TEMP/badging.txt"
           grep -F "package: name='com.gwitko.conduit.fonttest'" "$RUNNER_TEMP/badging.txt"
           unzip -Z1 "$APK" lib/arm64-v8a/libapp.so
