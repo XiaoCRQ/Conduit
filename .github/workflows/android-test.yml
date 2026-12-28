@@ -37,12 +37,21 @@ jobs:
       - name: Verify size, signature, package, ABI and bundled font
         shell: bash
         run: |
-          test -s "$APK"
+          trap 'echo "::error::APK verification failed at line $LINENO: $BASH_COMMAND"' ERR
+          ls -lh "$(dirname "$APK")"
+          if [[ ! -s "$APK" ]]; then
+            APK="${APK%-release.apk}-full-release.apk"
+            test -s "$APK"
+            echo "APK=$APK" >> "$GITHUB_ENV"
+          fi
+          echo "Verifying $APK"
           echo "ARM64 release APK: $(stat -c%s "$APK") bytes" >> "$GITHUB_STEP_SUMMARY"
           build_tools=$(find "$ANDROID_HOME/build-tools" -name aapt -printf '%h\n' | sort -V | tail -1)
           debug_cert=$(keytool -exportcert -keystore "${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore" \
             -alias androiddebugkey -storepass android | sha256sum | cut -d' ' -f1)
-          "$build_tools/apksigner" verify --print-certs "$APK" | grep -Fx "Signer #1 certificate SHA-256 digest: $debug_cert"
+          echo "Expected debug certificate SHA-256: $debug_cert"
+          "$build_tools/apksigner" verify --print-certs "$APK" | tee "$RUNNER_TEMP/certs.txt"
+          grep -Fx "Signer #1 certificate SHA-256 digest: $debug_cert" "$RUNNER_TEMP/certs.txt"
           "$build_tools/aapt" dump badging "$APK" > "$RUNNER_TEMP/badging.txt"
           grep -F "package: name='com.gwitko.conduit.fonttest'" "$RUNNER_TEMP/badging.txt"
           unzip -Z1 "$APK" lib/arm64-v8a/libapp.so
