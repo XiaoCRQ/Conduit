@@ -33,7 +33,14 @@ jobs:
       - name: Build ARM64 release test APK
         env:
           CONDUIT_FONT_TEST: 'true'
-        run: flutter build apk --release --flavor full --target-platform android-arm64 --split-per-abi
+          CONDUIT_TEST_KEYSTORE: ${{ runner.temp }}/font-test.p12
+        run: |
+          keytool -genkeypair -keystore "$CONDUIT_TEST_KEYSTORE" -storetype PKCS12 \
+            -alias androiddebugkey -storepass android -keypass android \
+            -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Conduit Font Test"
+          keytool -exportcert -keystore "$CONDUIT_TEST_KEYSTORE" -storepass android \
+            -alias androiddebugkey -file "$RUNNER_TEMP/font-test.der"
+          flutter build apk --release --flavor full --target-platform android-arm64 --split-per-abi
       - name: Verify size, signature, package, ABI and bundled font
         shell: bash
         run: |
@@ -47,8 +54,7 @@ jobs:
           echo "Verifying $APK"
           echo "ARM64 release APK: $(stat -c%s "$APK") bytes" >> "$GITHUB_STEP_SUMMARY"
           build_tools=$(find "$ANDROID_HOME/build-tools" -name aapt -printf '%h\n' | sort -V | tail -1)
-          debug_cert=$(keytool -exportcert -keystore "${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore" \
-            -alias androiddebugkey -storepass android | sha256sum | cut -d' ' -f1)
+          debug_cert=$(sha256sum "$RUNNER_TEMP/font-test.der" | cut -d' ' -f1)
           echo "Expected debug certificate SHA-256: $debug_cert"
           "$build_tools/apksigner" verify --print-certs "$APK" | tee "$RUNNER_TEMP/certs.txt"
           grep -Fx "Signer #1 certificate SHA-256 digest: $debug_cert" "$RUNNER_TEMP/certs.txt"

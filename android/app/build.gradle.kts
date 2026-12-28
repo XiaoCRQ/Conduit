@@ -57,6 +57,17 @@ android {
     }
 
     signingConfigs {
+        if (isFontTest) {
+            System.getenv("CONDUIT_TEST_KEYSTORE")?.let { path ->
+                getByName("debug").apply {
+                    storeFile = file(path)
+                    storeType = "PKCS12"
+                    storePassword = "android"
+                    keyAlias = "androiddebugkey"
+                    keyPassword = "android"
+                }
+            }
+        }
         if (useReleaseKeystore) {
             create("release") {
                 keyAlias = keystoreProperties.getProperty("keyAlias")
