@@ -21,10 +21,9 @@ Future<void> _registerFont(String family, Uint8List bytes) async {
 class ThemeController extends ChangeNotifier {
   ThemeController(
     this._repository, {
-    Future<Directory> Function() fontDirectory = getApplicationSupportDirectory,
-    Future<void> Function(String, Uint8List) loadFont = _registerFont,
-  }) : _fontDirectory = fontDirectory,
-       _loadFont = loadFont;
+    this._fontDirectory = getApplicationSupportDirectory,
+    this._loadFont = _registerFont,
+  });
 
   final Future<Directory> Function() _fontDirectory;
   final Future<void> Function(String, Uint8List) _loadFont;
