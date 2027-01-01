@@ -37,12 +37,17 @@ class LocalShellController extends ChangeNotifier {
     this.platform = const LocalShellPlatform(),
     this.httpClient,
     this.machine = const LocalShellStateMachine(),
-  }) : catalog = catalog ?? defaultLocalShellDistros();
+    Future<void> Function(LocalShellPaths paths)? wipeInstance,
+  }) : catalog = catalog ?? defaultLocalShellDistros(),
+       _wipeInstance =
+           wipeInstance ??
+           ((LocalShellPaths paths) => LocalShellStore(paths).wipe());
 
   final List<LocalShellDistro> catalog;
   final LocalShellPlatform platform;
   final http.Client? httpClient;
   final LocalShellStateMachine machine;
+  final Future<void> Function(LocalShellPaths paths) _wipeInstance;
 
   final Map<String, LocalShellState> _states = {};
   List<LocalShellInstance> _instances = [];
@@ -288,19 +293,25 @@ class LocalShellController extends ChangeNotifier {
     final instance = instanceById(instanceId);
     final paths = _pathsFor(instanceId);
     if (instance == null || paths == null) return;
+    if (!await _hasRequiredInstallBinaries(paths)) {
+      _failMissingBinaries(instanceId);
+      return;
+    }
     try {
-      await LocalShellStore(paths).wipe();
+      await _wipeInstance(paths);
     } catch (_) {}
     _dispatch(instanceId, const ResetRequested());
     await _runInstall(instance);
   }
 
-  Future<void> remove(String instanceId) async {
+  Future<bool> remove(String instanceId) async {
     final paths = _pathsFor(instanceId);
-    if (paths == null || anyBusy) return;
+    if (paths == null || anyBusy) return false;
     try {
-      await LocalShellStore(paths).wipe();
-    } catch (_) {}
+      await _wipeInstance(paths);
+    } catch (_) {
+      return false;
+    }
     _instances = [
       for (final instance in _instances)
         if (instance.id != instanceId) instance,
@@ -310,6 +321,7 @@ class LocalShellController extends ChangeNotifier {
       _lastOpenedInstanceId = null;
     }
     notifyListeners();
+    return true;
   }
 
   Future<void> rename(String instanceId, String name) async {
@@ -335,6 +347,11 @@ class LocalShellController extends ChangeNotifier {
       _setUnsupported(
         AppLocalizationsHolder.current.localShellErrorArm64Only,
       );
+      return;
+    }
+
+    if (!await _hasRequiredInstallBinaries(paths)) {
+      _failMissingBinaries(instance.id);
       return;
     }
 
@@ -373,6 +390,30 @@ class LocalShellController extends ChangeNotifier {
     } catch (error) {
       _dispatch(instance.id, InstallFailed(_mapError(error)));
     }
+  }
+
+  Future<bool> _hasRequiredInstallBinaries(LocalShellPaths paths) async {
+    for (final binary in [
+      paths.prootBinary,
+      paths.loaderPath,
+      paths.tarBinary,
+      paths.xzBinary,
+    ]) {
+      if (!await File(binary).exists()) return false;
+    }
+    return true;
+  }
+
+  void _failMissingBinaries(String instanceId) {
+    _dispatch(
+      instanceId,
+      InstallFailed(
+        LocalShellError(
+          LocalShellErrorKind.unknown,
+          AppLocalizationsHolder.current.localShellErrorMissingBinaries,
+        ),
+      ),
+    );
   }
 
   Future<void> requestSharedStorageAccess() async {

@@ -45,5 +45,29 @@ void main() {
         await Process.run('chmod', ['700', restricted.path]);
       }
     });
+
+    test('wipe removes the install tree without a native busybox', () async {
+      final paths = LocalShellPaths(
+        instanceId: 'archlinux',
+        nativeLibraryDir: p.join(tempDir.path, 'missing-native'),
+        dataDir: tempDir.path,
+      );
+      final rootfsFile = File(p.join(paths.rootfsDir, 'etc', 'os-release'));
+      await rootfsFile.create(recursive: true);
+      await rootfsFile.writeAsString('NAME=Arch');
+      final locked = Directory(p.join(paths.rootfsDir, 'locked'));
+      await locked.create(recursive: true);
+      await File(p.join(locked.path, 'file.txt')).writeAsString('locked');
+      await Process.run('chmod', ['500', locked.path]);
+
+      try {
+        await LocalShellStore(paths).wipe();
+        expect(Directory(paths.installRoot).existsSync(), isFalse);
+      } finally {
+        if (Directory(paths.installRoot).existsSync()) {
+          await Process.run('chmod', ['-R', 'u+rwX', paths.installRoot]);
+        }
+      }
+    });
   });
 }

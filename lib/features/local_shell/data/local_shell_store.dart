@@ -43,22 +43,52 @@ class LocalShellStore {
 
   Future<void> _forceDelete(String path) async {
     if (!await Directory(path).exists()) return;
-    final busybox = await _ensureBusyboxLink();
     final env = {'LD_LIBRARY_PATH': paths.nativeLibraryDir};
-    await Process.run(busybox, [
-      'chmod',
-      '-R',
-      'u+rwX',
-      path,
-    ], environment: env);
+    String? busybox;
+    try {
+      busybox = await _ensureBusyboxLink();
+    } catch (_) {}
+    if (busybox != null) {
+      try {
+        final result = await Process.run(busybox, [
+          'chmod',
+          '-R',
+          'u+rwX',
+          path,
+        ], environment: env);
+        if (result.exitCode != 0) await _platformChmod(path);
+      } catch (_) {
+        await _platformChmod(path);
+      }
+    } else {
+      await _platformChmod(path);
+    }
     try {
       await Directory(path).delete(recursive: true);
     } catch (_) {
-      await Process.run(busybox, ['rm', '-rf', path], environment: env);
+      if (busybox == null) rethrow;
+      final result = await Process.run(busybox, [
+        'rm',
+        '-rf',
+        path,
+      ], environment: env);
+      if (result.exitCode != 0) {
+        throw FileSystemException(
+          'Failed to delete local shell directory',
+          path,
+        );
+      }
     }
   }
 
-  Future<String> _ensureBusyboxLink() async {
+  Future<void> _platformChmod(String path) async {
+    try {
+      await Process.run('chmod', ['-R', 'u+rwX', path]);
+    } catch (_) {}
+  }
+
+  Future<String?> _ensureBusyboxLink() async {
+    if (!await File(paths.busyboxBinary).exists()) return null;
     await Directory(paths.installRoot).create(recursive: true);
     final link = Link(paths.busyboxLink);
     if (await FileSystemEntity.isLink(paths.busyboxLink) ||

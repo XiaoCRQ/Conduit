@@ -756,6 +756,7 @@
       }
     }
   },
+  "localShellRemoveFailed": "Could not remove the local shell. Check the device storage and try again.",
   "localShellRemoveBody": "This deletes this environment and everything in it. Any open {name} tabs will be closed first. Other shells are not affected.",
   "@localShellRemoveBody": {
     "placeholders": {
@@ -979,6 +980,7 @@
   "localShellErrorConfigure": "Configuration failed",
   "localShellErrorUnavailable": "Not available on this device",
   "localShellErrorGeneric": "Setup failed",
+  "localShellErrorMissingBinaries": "The local shell components are missing from this app build. Reinstall the app and try again.",
   "localShellIncompleteBody": "This shell was added but its image never finished installing. Resume to pick up where it left off, or remove it.",
   "localShellStatusDownloading": "Downloading… {percent}%",
   "@localShellStatusDownloading": {

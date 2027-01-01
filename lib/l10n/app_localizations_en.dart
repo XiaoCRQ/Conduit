@@ -1736,6 +1736,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get localShellRemoveFailed =>
+      'Could not remove the local shell. Check the device storage and try again.';
+
+  @override
   String localShellRemoveBody(String name) {
     return 'This deletes this environment and everything in it. Any open $name tabs will be closed first. Other shells are not affected.';
   }
@@ -2008,6 +2012,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get localShellErrorGeneric => 'Setup failed';
+
+  @override
+  String get localShellErrorMissingBinaries =>
+      'The local shell components are missing from this app build. Reinstall the app and try again.';
 
   @override
   String get localShellIncompleteBody =>

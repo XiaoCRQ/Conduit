@@ -1644,6 +1644,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get localShellRemoveFailed => '无法删除本地 Shell，请检查设备存储后重试。';
+
+  @override
   String localShellRemoveBody(String name) {
     return '这会删除该环境及其中的全部内容。所有已打开的 $name 标签页会先被关闭，其他 Shell 不受影响。';
   }
@@ -1901,6 +1904,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get localShellErrorGeneric => '设置失败';
+
+  @override
+  String get localShellErrorMissingBinaries => '此应用构建缺少本地 Shell 组件，请重新安装应用后重试。';
 
   @override
   String get localShellIncompleteBody => '该 Shell 已添加，但镜像未安装完成。可继续安装，或将其移除。';

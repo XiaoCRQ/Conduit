@@ -29,6 +29,14 @@ void main() {
 
     setUp(() async {
       tempDir = await Directory.systemTemp.createTemp('conduit_shell_test_');
+      for (final name in [
+        'libproot.so',
+        'libproot_loader.so',
+        'libtarbin.so',
+        'libxzbin.so',
+      ]) {
+        await File(p.join(tempDir.path, name)).writeAsString('');
+      }
     });
 
     tearDown(() async {
@@ -37,14 +45,15 @@ void main() {
       }
     });
 
-    LocalShellEnvironment environment() => LocalShellEnvironment(
-      nativeLibraryDir: tempDir.path,
-      filesDir: tempDir.path,
-      sharedStorageFeatureEnabled: true,
-      sharedStorageDir: '/storage/emulated/0',
-      sharedStorageAccessGranted: true,
-      supportedAbis: const ['arm64-v8a'],
-    );
+    LocalShellEnvironment environment({String? nativeLibraryDir}) =>
+        LocalShellEnvironment(
+          nativeLibraryDir: nativeLibraryDir ?? tempDir.path,
+          filesDir: tempDir.path,
+          sharedStorageFeatureEnabled: true,
+          sharedStorageDir: '/storage/emulated/0',
+          sharedStorageAccessGranted: true,
+          supportedAbis: const ['arm64-v8a'],
+        );
 
     MockClient offlineClient() => MockClient((request) {
       throw http.ClientException('offline', request.url);
@@ -126,6 +135,42 @@ void main() {
     });
 
     test(
+      'installNew fails before downloading when binaries are missing',
+      () async {
+        var requests = 0;
+        final controller = LocalShellController(
+          platform: FakeLocalShellPlatform(
+            () => environment(
+              nativeLibraryDir: p.join(tempDir.path, 'missing-native'),
+            ),
+          ),
+          httpClient: MockClient((request) async {
+            requests++;
+            return http.Response('', 200);
+          }),
+        );
+        await controller.refresh();
+        await controller.installNew('archlinux');
+
+        final instance = controller.instances.single;
+        final state = controller.stateFor(instance.id);
+        expect(state.stage, LocalShellStage.failed);
+        expect(
+          state.error?.message,
+          'The local shell components are missing from this app build. '
+          'Reinstall the app and try again.',
+        );
+        expect(requests, 0);
+        expect(
+          File(
+            p.join(tempDir.path, 'archlinux', 'rootfs.tar.xz'),
+          ).existsSync(),
+          isFalse,
+        );
+      },
+    );
+
+    test(
       'installNew mints a suffixed instance next to an existing one',
       () async {
         await seedLegacyInstall('debian');
@@ -178,10 +223,40 @@ void main() {
         platform: FakeLocalShellPlatform(environment),
       );
       await controller.refresh();
-      await controller.remove('archlinux');
+      expect(await controller.remove('archlinux'), isTrue);
 
       expect(controller.instances, isEmpty);
       expect(controller.state.stage, LocalShellStage.notInstalled);
+      expect(
+        Directory(p.join(tempDir.path, 'archlinux')).existsSync(),
+        isFalse,
+      );
+
+      final revived = LocalShellController(
+        platform: FakeLocalShellPlatform(environment),
+      );
+      await revived.refresh();
+      expect(revived.instances, isEmpty);
+    });
+
+    test('remove keeps the instance when deletion fails', () async {
+      await seedLegacyInstall('archlinux');
+
+      final controller = LocalShellController(
+        platform: FakeLocalShellPlatform(environment),
+        wipeInstance: (_) async {
+          throw FileSystemException('cannot delete');
+        },
+      );
+      await controller.refresh();
+
+      expect(await controller.remove('archlinux'), isFalse);
+      expect(controller.instances, hasLength(1));
+      expect(controller.stateFor('archlinux').stage, LocalShellStage.ready);
+      expect(
+        Directory(p.join(tempDir.path, 'archlinux')).existsSync(),
+        isTrue,
+      );
     });
 
     test('defaultInstance follows the last opened instance', () async {

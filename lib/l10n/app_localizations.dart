@@ -3092,6 +3092,12 @@ abstract class AppLocalizations {
   /// **'Setting up {distro}'**
   String localShellSettingUp(String distro);
 
+  /// No description provided for @localShellRemoveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not remove the local shell. Check the device storage and try again.'**
+  String get localShellRemoveFailed;
+
   /// No description provided for @localShellRemoveBody.
   ///
   /// In en, this message translates to:
@@ -3517,6 +3523,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Setup failed'**
   String get localShellErrorGeneric;
+
+  /// No description provided for @localShellErrorMissingBinaries.
+  ///
+  /// In en, this message translates to:
+  /// **'The local shell components are missing from this app build. Reinstall the app and try again.'**
+  String get localShellErrorMissingBinaries;
 
   /// No description provided for @localShellIncompleteBody.
   ///

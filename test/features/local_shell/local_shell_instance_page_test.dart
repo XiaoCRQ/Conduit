@@ -34,11 +34,15 @@ class _FakeController extends LocalShellController {
   @override
   Future<void> refresh() async {}
 
+  bool removeSucceeds = true;
+
   @override
-  Future<void> remove(String instanceId) async {
+  Future<bool> remove(String instanceId) async {
     events.add('remove:$instanceId');
+    if (!removeSucceeds) return false;
     instance = null;
     notifyListeners();
+    return true;
   }
 
   @override
@@ -105,6 +109,31 @@ void main() {
 
     expect(events, ['close:archlinux', 'remove:archlinux']);
     expect(find.text('New session'), findsNothing);
+  });
+
+  testWidgets('shows an error and keeps the page when removal fails', (
+    tester,
+  ) async {
+    final events = <String>[];
+    final controller = _FakeController(events)..removeSucceeds = false;
+    await _pumpInstancePage(tester, controller, events);
+
+    await tester.ensureVisible(find.text('Remove'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove').last);
+    await tester.pumpAndSettle();
+
+    expect(events, ['close:archlinux', 'remove:archlinux']);
+    expect(find.text('New session'), findsOneWidget);
+    expect(
+      find.text(
+        'Could not remove the local shell. Check the device storage and '
+        'try again.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('renames via the app bar action', (tester) async {

@@ -183,8 +183,15 @@ class _LocalShellInstancePageState extends State<LocalShellInstancePage> {
     );
     if (confirmed == true) {
       await widget.onCloseSessions(instance.id);
-      await widget.controller.remove(instance.id);
-      if (mounted) Navigator.of(context).pop();
+      final removed = await widget.controller.remove(instance.id);
+      if (!mounted) return;
+      if (removed) {
+        Navigator.of(context).pop();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.localShellRemoveFailed)),
+        );
+      }
     }
   }
 }
