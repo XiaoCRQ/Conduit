@@ -245,7 +245,7 @@ void main() {
       final controller = LocalShellController(
         platform: FakeLocalShellPlatform(environment),
         wipeInstance: (_) async {
-          throw FileSystemException('cannot delete');
+          throw const FileSystemException('cannot delete');
         },
       );
       await controller.refresh();
